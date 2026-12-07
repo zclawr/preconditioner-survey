@@ -3,6 +3,8 @@ import csv
 import itertools
 import os
 import sys
+import matplotlib.pyplot as plt
+import numpy as np
 
 import petsc4py
 from petsc4py import PETSc 
@@ -12,18 +14,38 @@ from solve import linear_solve, operator_map
 DEFAULT_PCS = ["none", "jacobi", "sor", "ilu", "icc", "bjacobi", "asm", "gamg", "hypre"]
 
 def run_survey(args):
-    history = []
+    history = dict()
     op = operator_map[args.operator]
     for n in args.n:
         A, b = op(n)
         for pc in args.pcs:
             print(f'Solving {args.operator} with n={n} preconditioned by: {pc}')
             result = linear_solve(A,b, args.solver, pc, args.rtol, args.max_it, args.gmres_restart)
-            history.append(result)
+            history[pc] = result
         # Clean up for memory management
         A.destroy()
         b.destroy()
     return history
+
+def plot_residuals(args, results):
+    num_pcs = len(args.pcs)
+    its = np.zeros(shape=(num_pcs))
+    for i in range(num_pcs):
+        pc = args.pcs[i]
+        it = results[pc]['it']
+        its[i] = int(it)
+    
+    max_it = int(np.max(its))
+    resized_residuals = np.zeros(shape=(num_pcs, max_it))
+    t = np.arange(0,max_it)
+    for i in range(num_pcs):
+        pc = args.pcs[i]
+        res = results[pc]['residuals']
+        resized_residuals[i, :int(its[i])] = res[:-1]
+        plt.plot(t, resized_residuals[i], label=pc)
+    plt.legend()
+    plt.show()
+
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="Preconditioner survey settings")
@@ -42,8 +64,8 @@ if __name__ == '__main__':
 
     results = run_survey(args)
 
-    # TODO: visualize results object, for example:
     # - Line plot residuals over time per preconditioner
+    plot_residuals(args, results)
     # - Line plot iteration over values of n per preconditioner
 
    

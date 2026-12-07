@@ -59,7 +59,7 @@ def linear_solve(A, b, solver="gmres", pc="gamg", rtol=1e-8, max_it=1000, gmres_
     history = []
 
     def monitor(ksp, it, rnorm): # check docs for monitor specs if you'd like to edit this
-        history.append((it, rnorm))
+        history.append(rnorm)
 
     ksp.setMonitor(monitor)
 
@@ -68,7 +68,7 @@ def linear_solve(A, b, solver="gmres", pc="gamg", rtol=1e-8, max_it=1000, gmres_
     result = {
         "it": ksp.getIterationNumber(),
         "converged": ksp.getConvergedReason() > 0,
-        "history": history
+        "residuals": history
     }
 
     x.viewFromOptions('-view_sol')
