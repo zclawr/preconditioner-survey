@@ -9,3 +9,4 @@ dependencies:
   - mpi4py
   - petsc
   - petsc4py
+  - matplotlib
