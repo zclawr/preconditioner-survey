@@ -9,43 +9,60 @@ import numpy as np
 import petsc4py
 from petsc4py import PETSc 
 
-from solve import linear_solve, operator_map
+from solve import linear_solve, operator_map, parameter_gen_map
 
 DEFAULT_PCS = ["none", "jacobi", "sor", "ilu", "icc", "bjacobi", "asm", "gamg", "hypre"]
 
 def run_survey(args):
-    history = dict()
     op = operator_map[args.operator]
-    for n in args.n:
-        A, b = op(n)
-        for pc in args.pcs:
-            print(f'Solving {args.operator} with n={n} preconditioned by: {pc}')
-            result = linear_solve(A,b, args.solver, pc, args.rtol, args.max_it, args.gmres_restart)
-            history[pc] = result
-        # Clean up for memory management
-        A.destroy()
-        b.destroy()
+    param_gen = parameter_gen_map[args.operator]
+    nparams = len(param_gen(args.n[0]))
+    
+    history = np.zeros(shape=(len(args.n), nparams, len(args.pcs)), dtype=object)
+
+    for i in range(len(args.n)):
+        n = args.n[i]
+        params_set = param_gen(n)
+        for j in range(nparams):
+            params = params_set[j]
+            A, b = op(n, **params)
+            for k in range(len(args.pcs)):
+                pc = args.pcs[k]
+                print(f'Solving {args.operator} with params: {params} with n={n} preconditioned by: {pc}')
+                result = linear_solve(A,b, args.solver, pc, args.rtol, args.max_it, args.gmres_restart)
+                history[i,j,k] = result
     return history
 
-def plot_residuals(args, results):
-    num_pcs = len(args.pcs)
+def visualize_results(args, results):
+    ns, nparams, _ = results.shape
+    for i in range(ns):
+        n = args.n[i]
+        params_set = parameter_gen_map[args.operator](n)
+        for j in range(nparams):
+            params = params_set[j]
+            plot_residuals(args.operator, args.pcs, n, params, results[i,j])
+
+def plot_residuals(op, pcs, n, params, results):
+    num_pcs = len(pcs)
     its = np.zeros(shape=(num_pcs))
     for i in range(num_pcs):
-        pc = args.pcs[i]
-        it = results[pc]['it']
+        it = results[i]['it']
         its[i] = int(it)
     
     max_it = int(np.max(its))
     resized_residuals = np.zeros(shape=(num_pcs, max_it))
     t = np.arange(0,max_it)
     for i in range(num_pcs):
-        pc = args.pcs[i]
-        res = results[pc]['residuals']
+        pc = pcs[i]
+        res = results[i]['residuals']
         resized_residuals[i, :int(its[i])] = res[:-1]
-        plt.plot(t, resized_residuals[i], label=pc)
+        plt.loglog(t, resized_residuals[i], label=pc)
     plt.legend()
-    plt.show()
-
+    plt.xlabel('t')
+    plt.ylabel(f'{args.solver} residual')
+    plt.title(f'{op} with {params} at n={n}')
+    plt.savefig(f'./results/{op}_{n}_{str(params)}.png')
+    plt.close()
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="Preconditioner survey settings")
@@ -65,7 +82,7 @@ if __name__ == '__main__':
     results = run_survey(args)
 
     # - Line plot residuals over time per preconditioner
-    plot_residuals(args, results)
+    visualize_results(args, results)
     # - Line plot iteration over values of n per preconditioner
 
    

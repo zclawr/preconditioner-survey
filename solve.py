@@ -3,6 +3,7 @@ import petsc4py
 import argparse
 
 import operators.poisson
+import operators.heat
 from petsc4py import PETSc 
 
 # Relevant commands
@@ -78,12 +79,18 @@ def linear_solve(A, b, solver="gmres", pc="gamg", rtol=1e-8, max_it=1000, gmres_
     return result
 
 operator_map = {
-    "poisson": operators.poisson.construct_poisson_operator    
+    "poisson": operators.poisson.construct_poisson_operator,
+    "heat": operators.heat.construct_heat_operator
+}
+
+parameter_gen_map = {
+    "poisson": operators.poisson.generate_poisson_parameters,
+    "heat": operators.heat.generate_heat_parameters
 }
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="Configure preconditioner survey settings")
-    parser.add_argument("operator", default='poisson', help="Available operators: {poisson}")
+    parser.add_argument("operator", default='poisson', help="Available operators: {poisson, heat}")
     parser.add_argument("-n", "--n", default=32, help="Operator width n (where A is n x n)")
     parser.add_argument("-s", "--solver", default='gmres', help="Available solvers: {GMRES, LGMRES, RGMRES, CG}") #TODO: verify available solver types in PETSc
     parser.add_argument("-p", "--pc", default='gamg', help="Available preconditioners: {ilu, icc, gamg, hypre}") #TODO: verify available preconditioners in PETSc
@@ -95,7 +102,12 @@ if __name__ == '__main__':
     petsc4py.init([sys.argv[0]] + petsc_args)
 
     op_name = args.operator
+    param_gen = parameter_gen_map[op_name]
     op = operator_map[op_name]
-    A, b = op(args.n)
-    result = linear_solve(A, b, args.solver, args.pc, args.rtol, args.max_it, args.gmres_restart)
+    params_set = param_gen(args.n)
+    for params in params_set:
+        print(f'Solving {op_name} with params: {params}')
+        A, b = op(args.n, **params)
+        result = linear_solve(A, b, args.solver, args.pc, args.rtol, args.max_it, args.gmres_restart)
+        print()
 
