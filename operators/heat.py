@@ -59,7 +59,7 @@ def assemble_heat_matrix(n, d, weights, scale):
 
     return M
 
-def construct_heat_operator(n, d=2, dt=1e-3, stencil="5-point", theta=0.5):
+def construct_operator(n, d=2, dt=1e-3, stencil="5-point", theta=0.5):
     if d not in (1, 2, 3):
         raise ValueError("d must be 1, 2, or 3.")
     if n < 5:
@@ -92,7 +92,7 @@ def construct_heat_operator(n, d=2, dt=1e-3, stencil="5-point", theta=0.5):
 
     return A, b
 
-def generate_heat_parameters(n, ds=(2,), dts=(1e-1, 1e-2, 1e-3, 1e-4), stencils=HEAT_STENCILS, thetas=(0.5, 1.0)):
+def generate_parameters(n, ds=(2,), dts=(1e-1, 1e-2, 1e-3, 1e-4), stencils=HEAT_STENCILS, thetas=(0.5, 1.0)):
     params_set = []
     for d, dt, stencil, theta in itertools.product(ds, dts, stencils, thetas):
         params = {"d": d, "dt": dt, "stencil": stencil, "theta": theta}

@@ -5,7 +5,6 @@ import sys
 import os
 import matplotlib.pyplot as plt
 import numpy as np
-import hashlib
 
 import petsc4py
 from petsc4py import PETSc 
@@ -42,15 +41,14 @@ def run_survey(args):
                 history[i,j,k] = result
     return history
 
-def get_plot_name(op, n, params, pc=None):
+def get_plot_path(op, n, params, pc=None):
     if pc == None:
-        return f'{op}_{n}_{short_deterministic_hash(str(params))}'
+        figdir = os.path.join(op, f'n_{n}')
+        figname = f'{str(params)}.png'
     else:
-        return f'{op}_{n}_{pc}_{short_deterministic_hash(str(params))}'
-
-def short_deterministic_hash(input_string, length = 8):
-    full_hash = hashlib.sha256(input_string.encode('utf-8')).hexdigest()
-    return full_hash[:length]
+        figdir = os.path.join(op, f'n_{n}', pc)
+        figname = f'{str(params)}.png'
+    return figdir, figname
 
 def visualize_results(args, results):
     ns, nparams, _ = results.shape
@@ -75,16 +73,19 @@ def plot_residuals(op, pcs, n, params, results):
     for i in range(num_pcs):
         pc = pcs[i]
         res = results[i]['residuals']
-        resized_residuals[i, :int(its[i])] = res[:-1]
+        try:
+            resized_residuals[i, :int(its[i])] = res[:-1]
+        except: # TODO: Look into PETSc to avoid this weird duct tape fix
+            resized_residuals[i, :int(its[i])] = res[:]
         plt.loglog(t, resized_residuals[i], label=pc)
     plt.legend()
     plt.xlabel('t')
     plt.ylabel(f'{args.solver} residual')
     plt.title(f'{op} with {params} at n={n}')
 
-    os.makedirs(RESIDUALS_PATH, exist_ok=True)
-    figname = get_plot_name(op, n, params)
-    plt.savefig(os.path.join(RESIDUALS_PATH, figname))
+    figdir, figname = get_plot_path(op, n, params)
+    os.makedirs(os.path.join(RESIDUALS_PATH, figdir), exist_ok=True)
+    plt.savefig(os.path.join(RESIDUALS_PATH, figdir, figname))
 
     plt.close()
 
@@ -97,9 +98,9 @@ def plot_iterations(op, pcs, n, params, results):
     plt.ylabel(f'{args.solver} iterations')
     plt.title(f'{op} with {params} at n={n}')
 
-    os.makedirs(ITS_PATH, exist_ok=True)
-    figname = get_plot_name(op, n, params)
-    plt.savefig(os.path.join(ITS_PATH, figname))
+    figdir, figname = get_plot_path(op, n, params)
+    os.makedirs(os.path.join(ITS_PATH, figdir), exist_ok=True)
+    plt.savefig(os.path.join(ITS_PATH, figdir, figname))
     
     plt.close()
 
@@ -112,9 +113,9 @@ def plot_wallclock(op, pcs, n, params, results):
     plt.ylabel(f'Total wallclock (s)')
     plt.title(f'{op} with {params} at n={n}')
 
-    os.makedirs(WALLCLOCK_PATH, exist_ok=True)
-    figname = get_plot_name(op, n, params)
-    plt.savefig(os.path.join(WALLCLOCK_PATH, figname))
+    figdir, figname = get_plot_path(op, n, params)
+    os.makedirs(os.path.join(WALLCLOCK_PATH, figdir), exist_ok=True)
+    plt.savefig(os.path.join(WALLCLOCK_PATH, figdir, figname))
     
     plt.close()
 
@@ -138,9 +139,9 @@ def plot_spectrum(op, pcs, n, params, results):
             ax.legend()
         fig.tight_layout()
 
-        os.makedirs(SPECTRUM_PATH, exist_ok=True)
-        figname = get_plot_name(op, n, params, pc=pcs[i])
-        fig.savefig(os.path.join(SPECTRUM_PATH, figname))
+        figdir, figname = get_plot_path(op, n, params, pc=pcs[i])
+        os.makedirs(os.path.join(SPECTRUM_PATH, figdir), exist_ok=True)
+        plt.savefig(os.path.join(SPECTRUM_PATH, figdir, figname))
         plt.close(fig)
 
 observer_map = {

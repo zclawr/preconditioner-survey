@@ -27,7 +27,7 @@ def poisson_stencil(stencil):
                 weights[offset] = weights.get(offset, 0.0) + w
     return weights
 
-def construct_poisson_operator(n, stencil="5-point"):
+def construct_operator(n, stencil="5-point"):
     if stencil not in POISSON_STENCILS:
         raise ValueError("Unknown stencil.")
 
@@ -63,7 +63,7 @@ def construct_poisson_operator(n, stencil="5-point"):
 
     return A, b
 
-def generate_poisson_parameters(n, stencils=POISSON_STENCILS):
+def generate_parameters(n, stencils=POISSON_STENCILS):
     params_set = []
     for stencil in stencils:
         params = {"stencil": stencil}

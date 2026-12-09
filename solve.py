@@ -2,10 +2,11 @@ import sys
 import petsc4py
 import argparse
 import time
+from petsc4py import PETSc 
 
 import operators.poisson
 import operators.heat
-from petsc4py import PETSc 
+import operators.convection_diffusion
 
 from spectral import preconditioned_operator, compute_spectrum
 
@@ -22,6 +23,18 @@ from spectral import preconditioned_operator, compute_spectrum
 #       mpiexec -n 2 python poisson2d.py
 
 LOG_EVENTS = ["PCSetUp", "PCSetUpOnBlocks", "PCApply", "KSPSolve"]
+
+operator_map = {
+    "poisson": operators.poisson.construct_operator,
+    "heat": operators.heat.construct_operator,
+    "convection_diffusion": operators.convection_diffusion.construct_operator,
+}
+
+parameter_gen_map = {
+    "poisson": operators.poisson.generate_parameters,
+    "heat": operators.heat.generate_parameters,
+    "convection_diffusion": operators.convection_diffusion.generate_parameters
+}
 
 def snapshot_log():
     # Events are only recorded once logging is on.
@@ -125,16 +138,6 @@ def linear_solve(A, b, solver="gmres", pc="gamg", rtol=1e-8, max_it=1000, gmres_
     x.destroy()
     ksp.destroy()
     return result
-
-operator_map = {
-    "poisson": operators.poisson.construct_poisson_operator,
-    "heat": operators.heat.construct_heat_operator
-}
-
-parameter_gen_map = {
-    "poisson": operators.poisson.generate_poisson_parameters,
-    "heat": operators.heat.generate_heat_parameters
-}
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="Configure preconditioner survey settings")
