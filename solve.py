@@ -1,10 +1,13 @@
 import sys
 import petsc4py
 import argparse
+import time
 
 import operators.poisson
 import operators.heat
 from petsc4py import PETSc 
+
+from spectral import preconditioned_operator, compute_spectrum
 
 # Relevant commands
 # -------------
@@ -17,6 +20,42 @@ from petsc4py import PETSc
 #   .. code-block:: console
 #
 #       mpiexec -n 2 python poisson2d.py
+
+LOG_EVENTS = ["PCSetUp", "PCSetUpOnBlocks", "PCApply", "KSPSolve"]
+
+def snapshot_log():
+    # Events are only recorded once logging is on.
+    if not PETSc.Log.isActive():
+        PETSc.Log.begin()
+    snapshot = {name: PETSc.Log.Event(name).getPerfInfo() for name in LOG_EVENTS}
+    snapshot["wallclock"] = time.perf_counter()
+    return snapshot
+
+def event_difference(start, end, name, field):
+    return end[name][field] - start[name][field]
+
+def pc_construction_cost(start, end):
+    cost = {"time": 0.0, "flops": 0.0}
+    for name in ("PCSetUp", "PCSetUpOnBlocks"):
+        cost["time"] += event_difference(start, end, name, "time")
+        cost["flops"] += event_difference(start, end, name, "flops")
+    return cost
+
+def pc_application_cost(start, end):
+    count = event_difference(start, end, "PCApply", "count")
+    total = event_difference(start, end, "PCApply", "time")
+    return {
+        "count": count,
+        "time": total,
+        "time_per_apply": total / count if count > 0 else 0.0,
+        "flops": event_difference(start, end, "PCApply", "flops")
+    }
+
+def solve_wallclock(start, end):
+    return {
+        "wallclock": end["wallclock"] - start["wallclock"],
+        "ksp_solve": event_difference(start, end, "KSPSolve", "time")
+    }
 
 def init():
     OptDB = PETSc.Options()
@@ -56,20 +95,29 @@ def linear_solve(A, b, solver="gmres", pc="gamg", rtol=1e-8, max_it=1000, gmres_
     ksp.setFromOptions()
 
     x = A.createVecs()[0]
-    ksp.setUp()
     history = []
 
     def monitor(ksp, it, rnorm): # check docs for monitor specs if you'd like to edit this
         history.append(rnorm)
-
     ksp.setMonitor(monitor)
 
+    start = snapshot_log()
+    ksp.setUp()
+    setup = snapshot_log()
     ksp.solve(b, x)
+    end = snapshot_log()
+
+    PA = preconditioned_operator(ksp)
 
     result = {
         "it": ksp.getIterationNumber(),
         "converged": ksp.getConvergedReason() > 0,
-        "residuals": history
+        "residuals": history,
+        "pc_construction": pc_construction_cost(start, end),
+        "pc_application": pc_application_cost(setup, end),
+        "solve": solve_wallclock(setup, end),
+        "total_wallclock": end["wallclock"] - start["wallclock"],
+        "spectra": [compute_spectrum(A), compute_spectrum(PA)]
     }
 
     x.viewFromOptions('-view_sol')
@@ -91,12 +139,12 @@ parameter_gen_map = {
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="Configure preconditioner survey settings")
     parser.add_argument("operator", default='poisson', help="Available operators: {poisson, heat}")
-    parser.add_argument("-n", "--n", default=32, help="Operator width n (where A is n x n)")
+    parser.add_argument("-n", "--n", type=int, default=32, help="Operator width n (where A is n x n)")
     parser.add_argument("-s", "--solver", default='gmres', help="Available solvers: {GMRES, LGMRES, RGMRES, CG}") #TODO: verify available solver types in PETSc
     parser.add_argument("-p", "--pc", default='gamg', help="Available preconditioners: {ilu, icc, gamg, hypre}") #TODO: verify available preconditioners in PETSc
-    parser.add_argument("-t", "--rtol", default=1e-8, help="Residual tolerance")
-    parser.add_argument("-i", "--max_it", default=1000, help="Maximum solver iterations")
-    parser.add_argument("-r", "--gmres_testart", default=20, help="GMRES restart iterations")
+    parser.add_argument("-t", "--rtol", type=float, default=1e-8, help="Residual tolerance")
+    parser.add_argument("-i", "--max_it", type=int, default=1000, help="Maximum solver iterations")
+    parser.add_argument("-r", "--gmres_restart", type=int, default=20, help="GMRES restart iterations")
 
     args, petsc_args = parser.parse_known_args()
     petsc4py.init([sys.argv[0]] + petsc_args)
