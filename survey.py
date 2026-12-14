@@ -3,6 +3,7 @@ import csv
 import itertools
 import sys
 import os
+import textwrap
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -20,6 +21,99 @@ SPECTRUM_PATH = os.path.join(RESULTS_PATH, "spectrum")
 RESIDUALS_PATH = os.path.join(RESULTS_PATH, "residuals")
 ITS_PATH = os.path.join(RESULTS_PATH, "its")
 WALLCLOCK_PATH = os.path.join(RESULTS_PATH, "wallclock")
+
+# NOTE: The following styles and plotting logic was written with the help of AI, 
+# in-keeping with the course's AI policy.
+
+# IEEE two-column format: figure widths in inches
+IEEE_COLUMN_WIDTH = 3.5
+IEEE_PAGE_WIDTH = 7.16
+IEEE_FONT_SIZE = 8
+
+# Okabe-Ito colorblind-safe palette (yellow omitted: too faint on white)
+OKABE_ITO = [
+    "#000000",  # black
+    "#0072B2",  # blue
+    "#D55E00",  # vermillion
+    "#009E73",  # bluish green
+    "#E69F00",  # orange
+    "#56B4E9",  # sky blue
+    "#CC79A7",  # reddish purple
+]
+LINESTYLES = ["-", "--", "-.", ":"]
+
+def apply_ieee_style():
+    """Set matplotlib defaults for figures destined for an IEEE-style paper.
+
+    Times New Roman text (STIX math, which matches Times), 8 pt type at
+    single-column width, a colorblind-safe palette, and fonts embedded as
+    TrueType (IEEE PDF eXpress rejects Type 3 fonts). Lines cycle through
+    7 colors x 4 linestyles, so up to 28 series are distinguishable and
+    remain so in grayscale print.
+    """
+    n_styles = len(OKABE_ITO) * len(LINESTYLES)
+    line_cycle = cycler(
+        color=[OKABE_ITO[i % len(OKABE_ITO)] for i in range(n_styles)],
+        linestyle=[LINESTYLES[i % len(LINESTYLES)] for i in range(n_styles)],
+    )
+    plt.rcParams.update({
+        "font.family": "serif",
+        "font.serif": ["Times New Roman", "Times", "Nimbus Roman", "DejaVu Serif"],
+        "mathtext.fontset": "stix",
+        "font.size": IEEE_FONT_SIZE,
+        "axes.labelsize": IEEE_FONT_SIZE,
+        "axes.titlesize": IEEE_FONT_SIZE,
+        "xtick.labelsize": IEEE_FONT_SIZE - 1,
+        "ytick.labelsize": IEEE_FONT_SIZE - 1,
+        "legend.fontsize": IEEE_FONT_SIZE - 1,
+        "axes.prop_cycle": line_cycle,
+        "axes.linewidth": 0.6,
+        "lines.linewidth": 1.0,
+        "lines.markersize": 4,
+        "xtick.direction": "in",
+        "ytick.direction": "in",
+        "xtick.major.width": 0.6,
+        "ytick.major.width": 0.6,
+        "xtick.minor.width": 0.4,
+        "ytick.minor.width": 0.4,
+        "legend.frameon": False,
+        "legend.handlelength": 2.6,  # long enough to show the linestyle
+        "figure.figsize": (IEEE_COLUMN_WIDTH, 2.6),
+        "figure.constrained_layout.use": True,
+        "savefig.dpi": 600,
+        "pdf.fonttype": 42,
+        "ps.fonttype": 42,
+    })
+
+def make_caption(description, op, n, params):
+    """Build a caption sentence carrying what the plot title used to show."""
+    parts = [f"n = {n}"]
+    for key, value in params.items():
+        if isinstance(value, (float, np.floating)):
+            value = f"{value:g}"
+        parts.append(f"{key} = {value}")
+    return f"{description} for the {op} operator ({', '.join(parts)})."
+
+def save_figure(fig, directory, figname, caption):
+    """Draw the caption beneath the figure and save it as PNG and PDF.
+
+    The caption is also written to a .txt file next to the figure so it can
+    be pasted into a LaTeX \\caption{} instead; pass caption=None to save
+    the figure without an embedded caption.
+    """
+    os.makedirs(directory, exist_ok=True)
+    stem = os.path.splitext(os.path.join(directory, figname))[0]
+    if caption:
+        # ~0.42 em average glyph width for Times
+        chars_per_line = int(fig.get_figwidth() * 72 / (IEEE_FONT_SIZE * 0.42))
+        # Non-breaking spaces keep each "key = value" on one line
+        drawn = textwrap.fill(caption.replace(" = ", "\u00a0=\u00a0"), chars_per_line)
+        fig.supxlabel(drawn, fontsize=IEEE_FONT_SIZE)
+        with open(stem + ".txt", "w") as f:
+            f.write(caption + "\n")
+    fig.savefig(stem + ".png")
+    fig.savefig(stem + ".pdf")
+    plt.close(fig)
 
 def run_survey(args):
     op = operator_map[args.operator]
@@ -60,6 +154,8 @@ def visualize_results(args, results):
             for observer in args.observers:
                 observer_map[observer](args.operator, args.pcs, n, params, results[i,j])
 
+# NOTE: The following plot_{observer} functions have been modified with the help of AI to use 
+# the improved styling defined under the note comment above, in-keeping with the course's AI policy.
 def plot_residuals(op, pcs, n, params, results):
     num_pcs = len(pcs)
     its = np.zeros(shape=(num_pcs))
@@ -70,6 +166,7 @@ def plot_residuals(op, pcs, n, params, results):
     max_it = int(np.max(its))
     resized_residuals = np.zeros(shape=(num_pcs, max_it))
     t = np.arange(0,max_it)
+    fig, ax = plt.subplots()
     for i in range(num_pcs):
         pc = pcs[i]
         res = results[i]['residuals']
@@ -77,72 +174,68 @@ def plot_residuals(op, pcs, n, params, results):
             resized_residuals[i, :int(its[i])] = res[:-1]
         except: # TODO: Look into PETSc to avoid this weird duct tape fix
             resized_residuals[i, :int(its[i])] = res[:]
-        plt.loglog(t, resized_residuals[i], label=pc)
-    plt.legend()
-    plt.xlabel('t')
-    plt.ylabel(f'{args.solver} residual')
-    plt.title(f'{op} with {params} at n={n}')
+        ax.loglog(t, resized_residuals[i], label=pc)
+    ax.legend(ncol=2)
+    ax.set_xlabel('Iteration')
+    ax.set_ylabel(f'{args.solver.upper()} residual')
 
     figdir, figname = get_plot_path(op, n, params)
-    os.makedirs(os.path.join(RESIDUALS_PATH, figdir), exist_ok=True)
-    plt.savefig(os.path.join(RESIDUALS_PATH, figdir, figname))
+    caption = make_caption(f'{args.solver.upper()} residual history by preconditioner', op, n, params)
+    save_figure(fig, os.path.join(RESIDUALS_PATH, figdir), figname, caption)
 
-    plt.close()
+def plot_bars(ax, pcs, values):
+    ax.bar(pcs, values, color=OKABE_ITO[1], edgecolor="black", linewidth=0.5)
+    ax.tick_params(axis="x", rotation=45, length=0)
 
 def plot_iterations(op, pcs, n, params, results):
     num_pcs = len(pcs)
     its = []
     for i in range(num_pcs):
         its.append(results[i]['it'])
-    plt.bar(pcs,its)
-    plt.ylabel(f'{args.solver} iterations')
-    plt.title(f'{op} with {params} at n={n}')
+    fig, ax = plt.subplots()
+    plot_bars(ax, pcs, its)
+    ax.set_ylabel(f'{args.solver.upper()} iterations')
 
     figdir, figname = get_plot_path(op, n, params)
-    os.makedirs(os.path.join(ITS_PATH, figdir), exist_ok=True)
-    plt.savefig(os.path.join(ITS_PATH, figdir, figname))
-    
-    plt.close()
+    caption = make_caption(f'{args.solver.upper()} iteration count by preconditioner', op, n, params)
+    save_figure(fig, os.path.join(ITS_PATH, figdir), figname, caption)
 
 def plot_wallclock(op, pcs, n, params, results):
     num_pcs = len(pcs)
     wallclocks = []
     for i in range(num_pcs):
         wallclocks.append(results[i]['total_wallclock'])
-    plt.bar(pcs,wallclocks)
-    plt.ylabel(f'Total wallclock (s)')
-    plt.title(f'{op} with {params} at n={n}')
+    fig, ax = plt.subplots()
+    plot_bars(ax, pcs, wallclocks)
+    ax.set_ylabel('Total wallclock (s)')
 
     figdir, figname = get_plot_path(op, n, params)
-    os.makedirs(os.path.join(WALLCLOCK_PATH, figdir), exist_ok=True)
-    plt.savefig(os.path.join(WALLCLOCK_PATH, figdir, figname))
-    
-    plt.close()
+    caption = make_caption('Total wallclock time by preconditioner', op, n, params)
+    save_figure(fig, os.path.join(WALLCLOCK_PATH, figdir), figname, caption)
 
 def plot_spectrum(op, pcs, n, params, results):
     num_pcs = len(pcs)
-    labels = ["unpreconditioned", "preconditioned"]
+    labels = ["(a) Unpreconditioned", "(b) Preconditioned"]
     for i in range(num_pcs):
         spectra = results[i]["spectra"]
-        fig, axes = plt.subplots(1, 2, figsize=(12, 5))
+        fig, axes = plt.subplots(1, 2, figsize=(IEEE_PAGE_WIDTH, 3.0))
         for ax, eigenvalues, label in zip(axes, spectra, labels):
             stats = cluster_statistics(eigenvalues)
-            ax.scatter(eigenvalues.real, eigenvalues.imag, s=8, alpha=0.5)
-            ax.plot(stats["center"].real, stats["center"].imag, "r+", markersize=12, label="mean")
-            ax.axhline(0.0, color="gray", linewidth=0.5)
-            ax.axvline(0.0, color="gray", linewidth=0.5)
-            ax.set_xlabel("Re")
+            ax.axhline(0.0, color="gray", linewidth=0.5, linestyle="-")
+            ax.axvline(0.0, color="gray", linewidth=0.5, linestyle="-")
+            ax.scatter(eigenvalues.real, eigenvalues.imag, s=6, alpha=0.5,
+                       color=OKABE_ITO[1], linewidths=0, label="eigenvalue")
+            ax.plot(stats["center"].real, stats["center"].imag, linestyle="none",
+                    marker="+", color=OKABE_ITO[2], markersize=10, markeredgewidth=1.2,
+                    label="mean")
+            # Subfigure label sits under the axis, where IEEE puts it
+            ax.set_xlabel(f"Re\n{label}")
             ax.set_ylabel("Im")
-            ax.set_title(
-                f'{label}\n'
-            )
             ax.legend()
-        fig.tight_layout()
 
         figdir, figname = get_plot_path(op, n, params, pc=pcs[i])
-        os.makedirs(os.path.join(SPECTRUM_PATH, figdir), exist_ok=True)
-        plt.savefig(os.path.join(SPECTRUM_PATH, figdir, figname))
-        plt.close(fig)
+        caption = make_caption(f'Eigenvalue spectrum with the {pcs[i]} preconditioner', op, n, params)
+        save_figure(fig, os.path.join(SPECTRUM_PATH, figdir), figname, caption)
 
 observer_map = {
     "eigenspectrum": plot_spectrum,
