@@ -65,7 +65,7 @@ def construct_operator(n, peclet=100.0, angle=np.pi / 4, scheme="upwind"):
 
     return A, b
 
-def generate_parameters(n, peclets=(1.0, 10.0, 100.0, 1000.0), angles=(0.0, np.pi / 4), schemes=CONVECTION_SCHEMES):
+def generate_parameters(n, peclets=(0.001, 0.01, 0.1, 1.0, 10.0, 100.0, 1000.0), angles=(0.0, np.pi / 4), schemes=CONVECTION_SCHEMES):
     params_set = []
     for peclet, angle, scheme in itertools.product(peclets, angles, schemes):
         params = {"peclet": peclet, "angle": angle, "scheme": scheme}

@@ -70,7 +70,7 @@ def construct_operator(n, wavenumber=10.0, stencil="5-point"):
 
     return A, b
 
-def generate_parameters(n, wavenumbers=(1.0, 5.0, 10.0, 20.0), stencils=HELMHOLTZ_STENCILS):
+def generate_parameters(n, wavenumbers=(0.1, 0.5, 1.0, 5.0, 10.0, 20.0), stencils=HELMHOLTZ_STENCILS):
     params_set = []
     for wavenumber, stencil in itertools.product(wavenumbers, stencils):
         params = {"wavenumber": wavenumber, "stencil": stencil}

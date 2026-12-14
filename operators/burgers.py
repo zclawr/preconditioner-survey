@@ -99,7 +99,7 @@ def construct_operator(n, reynolds=100.0, dt=1e-2, scheme="upwind"):
 
     return A, b
 
-def generate_parameters(n, reynolds=(10.0, 100.0, 1000.0), dts=(1e-1, 1e-2), schemes=CONVECTION_SCHEMES):
+def generate_parameters(n, reynolds=(0.001, 0.01, 0.1, 1.0, 10.0, 100.0, 1000.0), dts=(1e-1, 1e-2), schemes=CONVECTION_SCHEMES):
     params_set = []
     for re, dt, scheme in itertools.product(reynolds, dts, schemes):
         params = {"reynolds": re, "dt": dt, "scheme": scheme}
