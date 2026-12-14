@@ -7,6 +7,7 @@ from petsc4py import PETSc
 import operators.poisson
 import operators.heat
 import operators.convection_diffusion
+import operators.helmholtz
 
 from spectral import preconditioned_operator, compute_spectrum
 
@@ -28,12 +29,14 @@ operator_map = {
     "poisson": operators.poisson.construct_operator,
     "heat": operators.heat.construct_operator,
     "convection_diffusion": operators.convection_diffusion.construct_operator,
+    "helmholtz": operators.helmholtz.construct_operator,
 }
 
 parameter_gen_map = {
     "poisson": operators.poisson.generate_parameters,
     "heat": operators.heat.generate_parameters,
-    "convection_diffusion": operators.convection_diffusion.generate_parameters
+    "convection_diffusion": operators.convection_diffusion.generate_parameters,
+    "helmholtz": operators.helmholtz.generate_parameters,
 }
 
 def snapshot_log():
@@ -141,7 +144,7 @@ def linear_solve(A, b, solver="gmres", pc="gamg", rtol=1e-8, max_it=1000, gmres_
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="Configure preconditioner survey settings")
-    parser.add_argument("operator", default='poisson', help="Available operators: {poisson, heat}")
+    parser.add_argument("operator", default='poisson', help="Available operators: {poisson, heat, convection_diffusion, helmholtz}")
     parser.add_argument("-n", "--n", type=int, default=32, help="Operator width n (where A is n x n)")
     parser.add_argument("-s", "--solver", default='gmres', help="Available solvers: {GMRES, LGMRES, RGMRES, CG}") #TODO: verify available solver types in PETSc
     parser.add_argument("-p", "--pc", default='gamg', help="Available preconditioners: {ilu, icc, gamg, hypre}") #TODO: verify available preconditioners in PETSc
