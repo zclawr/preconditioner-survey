@@ -26,6 +26,7 @@ def get_results_path(args, dir):
 
 def save_results(args, dir, np_arr):
     fpath = get_results_path(args, dir)
+    os.makedirs(fpath, exist_ok=True)
     np.save(fpath, np_arr, allow_pickle=True)
     return fpath
 

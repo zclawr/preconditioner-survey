@@ -18,10 +18,13 @@ DEFAULT_PCS = ["none", "jacobi", "sor", "ilu", "icc", "bjacobi", "asm", "gamg", 
 DEFAULT_OBSERVERS = ["eigenspectrum", "solver_residuals", "solver_its", "solve_wallclock"]
 
 RESULTS_PATH = "./results"
-SPECTRUM_PATH = os.path.join(RESULTS_PATH, "spectrum")
-RESIDUALS_PATH = os.path.join(RESULTS_PATH, "residuals")
-ITS_PATH = os.path.join(RESULTS_PATH, "its")
-WALLCLOCK_PATH = os.path.join(RESULTS_PATH, "wallclock")
+FIGURES_PATH = os.path.join(RESULTS_PATH, "figures")
+CACHE_PATH = os.path.join(RESULTS_PATH, "cache")
+
+SPECTRUM_PATH = os.path.join(FIGURES_PATH, "spectrum")
+RESIDUALS_PATH = os.path.join(FIGURES_PATH, "residuals")
+ITS_PATH = os.path.join(FIGURES_PATH, "its")
+WALLCLOCK_PATH = os.path.join(FIGURES_PATH, "wallclock")
 
 # NOTE: The following styles and plotting logic was written with the help of AI, 
 # in-keeping with the course's AI policy.
@@ -262,13 +265,13 @@ if __name__ == '__main__':
     petsc4py.init([sys.argv[0]] + petsc_args)
 
     # Do not run if cached results already exist (not impacted by observers)
-    if not util.results_exist(args, RESULTS_PATH):
+    if not util.results_exist(args, CACHE_PATH):
         results = run_survey(args)
-        fpath = util.save_results(args, RESIDUALS_PATH, results)
+        fpath = util.save_results(args, CACHE_PATH, results)
         print(f'Cached results at {fpath}')
     else:
         print(f'Found cached results for the same arguments!')
-        results, fpath = util.load_results(args, RESIDUALS_PATH)
+        results, fpath = util.load_results(args, CACHE_PATH)
         if len(results) == 0:
             print(f'Error loading cached results from {fpath}')
         else:
