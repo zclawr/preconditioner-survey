@@ -6,6 +6,7 @@ import os
 import textwrap
 import matplotlib.pyplot as plt
 import numpy as np
+import util
 
 import petsc4py
 from petsc4py import PETSc 
@@ -260,8 +261,18 @@ if __name__ == '__main__':
     args, petsc_args = parser.parse_known_args(sys.argv[1:])
     petsc4py.init([sys.argv[0]] + petsc_args)
 
-    results = run_survey(args)
-
-    visualize_results(args, results)
-
+    # Do not run if cached results already exist (not impacted by observers)
+    if not util.results_exist(args, RESULTS_PATH):
+        results = run_survey(args)
+        fpath = util.save_results(args, RESIDUALS_PATH, results)
+        print(f'Cached results at {fpath}')
+    else:
+        print(f'Found cached results for the same arguments!')
+        results, fpath = util.load_results(args, RESIDUALS_PATH)
+        if len(results) == 0:
+            print(f'Error loading cached results from {fpath}')
+        else:
+            print(f'Loaded cached results from {fpath}')
+    if args.plot:
+        visualize_results(args, results)
    
