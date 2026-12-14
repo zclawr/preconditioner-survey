@@ -7,6 +7,7 @@ import textwrap
 import matplotlib.pyplot as plt
 import numpy as np
 import util
+import cycler
 
 import petsc4py
 from petsc4py import PETSc 
