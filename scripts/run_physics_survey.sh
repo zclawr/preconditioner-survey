@@ -2,7 +2,7 @@
 #
 # Gather and cache survey results across the physics regimes of the Helmholtz,
 # convection-diffusion, and Burgers operators, for every preconditioner at
-# n = 64 with the GMRES, CG, and Chebyshev solvers.
+# n = 32 with the GMRES, CG, and Chebyshev solvers.
 #
 # Usage (with the preconditioner-survey conda environment active):
 #   scripts/run_physics_survey.sh          # launch in a detached tmux session
@@ -11,17 +11,19 @@
 # Environment overrides:
 #   SESSION   tmux session name            (default: pc-survey)
 #   PYTHON    python interpreter to use    (default: python on PATH)
-#   N         grid size                    (default: 64)
+#   N         grid size                    (default: 32)
 
 set -uo pipefail
 
 SESSION="${SESSION:-pc-survey}"
 PYTHON="${PYTHON:-$(command -v python)}"
 
-N="${N:-64}"
+N="${N:-32}"
 OPERATORS=(helmholtz convection_diffusion burgers)
 SOLVERS=(gmres cg chebyshev)
 PCS=(none jacobi sor ilu icc bjacobi asm gamg hypre)
+# icc hangs indefinitely on the Burgers systems
+PCS_BURGERS=(none jacobi sor ilu bjacobi asm gamg hypre)
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 SCRIPT="$PWD/scripts/run_physics_survey.sh"
@@ -38,10 +40,16 @@ if [ "${1:-}" = "--worker" ]; then
     : > "$SUMMARY"
 
     for op in "${OPERATORS[@]}"; do
+        if [ "$op" = "burgers" ]; then
+            pcs=("${PCS_BURGERS[@]}")
+        else
+            pcs=("${PCS[@]}")
+        fi
+
         for solver in "${SOLVERS[@]}"; do
             log="$LOG_DIR/${op}_${solver}.log"
             echo "=== $(date '+%F %T')  operator=$op solver=$solver n=$N ==="
-            if "$PYTHON" -u survey.py -op "$op" -n "$N" -s "$solver" -p "${PCS[@]}" 2>&1 | tee "$log"; then
+            if "$PYTHON" -u survey.py -op "$op" -n "$N" -s "$solver" -p "${pcs[@]}" 2>&1 | tee "$log"; then
                 echo "SUCCESS $op $solver" >> "$SUMMARY"
             else
                 echo "FAIL    $op $solver (exit $?, see $log)" >> "$SUMMARY"

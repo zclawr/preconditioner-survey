@@ -3,49 +3,25 @@ import csv
 import itertools
 import sys
 import os
-import textwrap
 import matplotlib.pyplot as plt
 import numpy as np
 import util
-import cycler
+from util import DEFAULT_PCS, save_figure
+from cycler import cycler
+from paths import CACHE_PATH, SPECTRUM_PATH, RESIDUALS_PATH, ITS_PATH, WALLCLOCK_PATH
+from style import IEEE_COLUMN_WIDTH, IEEE_PAGE_WIDTH, IEEE_FONT_SIZE, OKABE_ITO, LINESTYLES
 
 import petsc4py
 from petsc4py import PETSc 
 
 from solve import linear_solve, operator_map, parameter_gen_map
-from spectral import cluster_statistics
+from visualizations.spectral import cluster_statistics, plot_parametric_spectrum
+from visualizations.clustering import plot_category_clusters
 
-DEFAULT_PCS = ["none", "jacobi", "sor", "ilu", "icc", "bjacobi", "asm", "gamg", "hypre"]
 DEFAULT_OBSERVERS = ["eigenspectrum", "solver_residuals", "solver_its", "solve_wallclock"]
-
-RESULTS_PATH = "./results"
-FIGURES_PATH = os.path.join(RESULTS_PATH, "figures")
-CACHE_PATH = os.path.join(RESULTS_PATH, "cache")
-
-SPECTRUM_PATH = os.path.join(FIGURES_PATH, "spectrum")
-RESIDUALS_PATH = os.path.join(FIGURES_PATH, "residuals")
-ITS_PATH = os.path.join(FIGURES_PATH, "its")
-WALLCLOCK_PATH = os.path.join(FIGURES_PATH, "wallclock")
 
 # NOTE: The following styles and plotting logic was written with the help of AI, 
 # in-keeping with the course's AI policy.
-
-# IEEE two-column format: figure widths in inches
-IEEE_COLUMN_WIDTH = 3.5
-IEEE_PAGE_WIDTH = 7.16
-IEEE_FONT_SIZE = 8
-
-# Okabe-Ito colorblind-safe palette (yellow omitted: too faint on white)
-OKABE_ITO = [
-    "#000000",  # black
-    "#0072B2",  # blue
-    "#D55E00",  # vermillion
-    "#009E73",  # bluish green
-    "#E69F00",  # orange
-    "#56B4E9",  # sky blue
-    "#CC79A7",  # reddish purple
-]
-LINESTYLES = ["-", "--", "-.", ":"]
 
 def apply_ieee_style():
     """Set matplotlib defaults for figures destined for an IEEE-style paper.
@@ -99,27 +75,6 @@ def make_caption(description, op, n, params):
         parts.append(f"{key} = {value}")
     return f"{description} for the {op} operator ({', '.join(parts)})."
 
-def save_figure(fig, directory, figname, caption):
-    """Draw the caption beneath the figure and save it as PNG and PDF.
-
-    The caption is also written to a .txt file next to the figure so it can
-    be pasted into a LaTeX \\caption{} instead; pass caption=None to save
-    the figure without an embedded caption.
-    """
-    os.makedirs(directory, exist_ok=True)
-    stem = os.path.splitext(os.path.join(directory, figname))[0]
-    if caption:
-        # ~0.42 em average glyph width for Times
-        chars_per_line = int(fig.get_figwidth() * 72 / (IEEE_FONT_SIZE * 0.42))
-        # Non-breaking spaces keep each "key = value" on one line
-        drawn = textwrap.fill(caption.replace(" = ", "\u00a0=\u00a0"), chars_per_line)
-        fig.supxlabel(drawn, fontsize=IEEE_FONT_SIZE)
-        with open(stem + ".txt", "w") as f:
-            f.write(caption + "\n")
-    fig.savefig(stem + ".png")
-    fig.savefig(stem + ".pdf")
-    plt.close(fig)
-
 def run_survey(args):
     op = operator_map[args.operator]
     param_gen = parameter_gen_map[args.operator]
@@ -157,7 +112,12 @@ def visualize_results(args, results):
         for j in range(nparams):
             params = params_set[j]
             for observer in args.observers:
-                observer_map[observer](args.operator, args.pcs, n, params, results[i,j])
+                if observer in observer_map:
+                    observer_map[observer](args.operator, args.pcs, n, params, results[i,j])
+        # Survey observers compare systems across params
+        for observer in args.observers:
+            if observer in survey_observer_map:
+                survey_observer_map[observer](args.operator, args.pcs, n, params_set, results[i])
 
 # NOTE: The following plot_{observer} functions have been modified with the help of AI to use 
 # the improved styling defined under the note comment above, in-keeping with the course's AI policy.
@@ -249,12 +209,19 @@ observer_map = {
     "solve_wallclock": plot_wallclock
 }
 
+# Results indexed by (params, pc), which has 1 more degree of freedom than the above observers. 
+survey_observer_map = {
+    "category_clusters": plot_category_clusters,
+    "parametric_spectrum": plot_parametric_spectrum
+}
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description="Preconditioner survey settings")
     parser.add_argument("-op", "--operator", default="poisson")
     parser.add_argument("-n", "--n", type=int, nargs="+", default=[16, 32, 64, 128])
     parser.add_argument("-p", "--pcs", nargs="+", default=DEFAULT_PCS)
-    parser.add_argument("-ob", "--observers", nargs="+", default=DEFAULT_OBSERVERS)
+    parser.add_argument("-ob", "--observers", nargs="+", default=DEFAULT_OBSERVERS,
+                        choices=list(observer_map) + list(survey_observer_map))
     parser.add_argument("-s", "--solver", default="gmres")
     parser.add_argument("-t", "--rtol", type=float, default=1e-8)
     parser.add_argument("-i", "--max-it", type=int, default=1000)
@@ -278,5 +245,7 @@ if __name__ == '__main__':
         else:
             print(f'Loaded cached results from {fpath}')
     if args.plot:
+        util.configure(solver=args.solver, max_it=args.max_it)
+        apply_ieee_style()
         visualize_results(args, results)
    

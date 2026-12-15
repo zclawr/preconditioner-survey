@@ -10,7 +10,7 @@ import operators.convection_diffusion
 import operators.helmholtz
 import operators.burgers
 
-from spectral import preconditioned_operator, compute_spectrum
+from visualizations.spectral import preconditioned_operator, compute_spectrum
 
 # Relevant commands
 # -------------
